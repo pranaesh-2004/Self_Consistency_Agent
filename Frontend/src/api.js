@@ -70,8 +70,11 @@ export const deleteSession = (sessionId) =>
 export const getMessages = (sessionId) =>
   request(`/sessions/${sessionId}/messages`)
 
-export const sendChat = (sessionId, message) =>
-  request(`/sessions/${sessionId}/chat`, { method: 'POST', body: { message } })
+export const sendChat = (sessionId, message, useSelfConsistency = false) =>
+  request(`/sessions/${sessionId}/chat`, {
+    method: 'POST',
+    body: { message, use_self_consistency: useSelfConsistency },
+  })
 
 // ---------- Health ----------
 

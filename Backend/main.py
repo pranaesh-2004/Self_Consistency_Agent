@@ -82,13 +82,18 @@ def remove_session(session_id: str, user: dict = Depends(get_current_user)):
 @app.post("/sessions/{session_id}/chat", response_model=ChatResponse)
 def chat(session_id: str, payload: ChatRequest, user: dict = Depends(get_current_user)):
     try:
-        reply = core.handle_turn(session_id, user["username"], payload.message)
+        reply = core.handle_turn(
+            session_id, user["username"], payload.message,
+            use_self_consistency=payload.use_self_consistency or False
+        )
     except core.SessionNotFound:
         raise HTTPException(status_code=404, detail="Session not found")
     except GuardrailViolation as e:
         raise HTTPException(status_code=400, detail=f"Blocked: {e.reason}")
     except RateLimitExceeded as e:
         raise HTTPException(status_code=429, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
     return ChatResponse(session_id=session_id, reply=reply)
 
 

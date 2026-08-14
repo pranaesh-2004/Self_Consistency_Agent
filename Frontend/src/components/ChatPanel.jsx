@@ -39,6 +39,7 @@ export default function ChatPanel({ sessionId, sessionTitle, onSessionUpdated })
   const [input, setInput]         = useState('')
   const [loading, setLoading]     = useState(false)
   const [fetchingHistory, setFetchingHistory] = useState(false)
+  const [selfConsistency, setSelfConsistency] = useState(false)
   const [error, setError]         = useState(null)
   const bottomRef = useRef(null)
   const textareaRef = useRef(null)
@@ -69,7 +70,7 @@ export default function ChatPanel({ sessionId, sessionTitle, onSessionUpdated })
     setLoading(true)
 
     try {
-      const data = await sendChat(sessionId, text)
+      const data = await sendChat(sessionId, text, selfConsistency)
       setMessages(prev => [...prev, { role: 'assistant', content: data.reply, ts: new Date().toISOString() }])
       onSessionUpdated?.()
     } catch (err) {
@@ -77,7 +78,7 @@ export default function ChatPanel({ sessionId, sessionTitle, onSessionUpdated })
     } finally {
       setLoading(false)
     }
-  }, [input, loading, sessionId, onSessionUpdated])
+  }, [input, loading, sessionId, selfConsistency, onSessionUpdated])
 
   function handleKeyDown(e) {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -107,8 +108,17 @@ export default function ChatPanel({ sessionId, sessionTitle, onSessionUpdated })
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
       {/* Header */}
-      <div className="px-6 py-4 border-b border-white/[0.07] flex-shrink-0">
+      <div className="px-6 py-4 border-b border-white/[0.07] flex items-center justify-between flex-shrink-0">
         <h2 className="font-semibold text-white/80 text-sm truncate">{sessionTitle || 'Conversation'}</h2>
+        <label className="flex items-center gap-2 cursor-pointer text-xs text-white/60 hover:text-white/90 transition-colors select-none bg-white/5 hover:bg-white/10 px-3 py-1.5 rounded-full border border-white/10">
+          <input
+            type="checkbox"
+            checked={selfConsistency}
+            onChange={(e) => setSelfConsistency(e.target.checked)}
+            className="rounded bg-white/10 border-white/20 text-brand-500 focus:ring-0 cursor-pointer"
+          />
+          <span className="font-medium">⚡ Self-Consistency Engine</span>
+        </label>
       </div>
 
       {/* Messages */}

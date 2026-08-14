@@ -38,6 +38,7 @@ class MessageOut(BaseModel):
 
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=4000)
+    use_self_consistency: Optional[bool] = False
 
 
 class ChatResponse(BaseModel):
