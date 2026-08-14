@@ -1,4 +1,4 @@
-# Podcast RAG Conversational Agent
+# Podcast & Research Paper Agent
 
 A conversational agent that answers questions about podcast episodes using
 retrieval-augmented generation (RAG) over transcript data, with a Ship 30 for 30

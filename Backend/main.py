@@ -12,7 +12,7 @@ from Agent import core, memory
 from Agent.guardrails import GuardrailViolation
 from Agent.security import RateLimitExceeded
 
-app = FastAPI(title="Podcast RAG Agent API")
+app = FastAPI(title="Podcast & Research Paper Agent API")
 
 # TODO: restrict in production — set allow_origins to your frontend URL only.
 app.add_middleware(

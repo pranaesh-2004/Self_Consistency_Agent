@@ -418,7 +418,7 @@ with st.sidebar:
 # ── Hero ─────────────────────────────────────────────────────────────────────
 st.markdown("""
 <div class="hero">
-  <h1>🔍 Podcast RAG Agent — Live Reasoning Monitor</h1>
+  <h1>🔍 Podcast & Research Paper Agent — Live Reasoning Monitor</h1>
   <p>Read-only · Auto-refreshing · Shows every reasoning step, tool call, SC path, vote, and final answer in real-time</p>
 </div>
 """, unsafe_allow_html=True)

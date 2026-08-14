@@ -1,10 +1,10 @@
 @echo off
-title Podcast RAG Agent — Full Stack Launcher
+title Podcast & Research Paper Agent — Full Stack Launcher
 color 0A
 
 echo.
 echo ============================================================
-echo   PODCAST RAG CONVERSATIONAL AGENT — STARTING ALL SERVICES
+echo   PODCAST & RESEARCH PAPER AGENT — STARTING ALL SERVICES
 echo ============================================================
 echo.
 

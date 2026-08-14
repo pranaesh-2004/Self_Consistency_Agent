@@ -7,7 +7,7 @@ from .security import wrap_tool_result, wrap_external_web_data, enforce_rate_lim
 from .self_consistency import evaluate_self_consistency
 from . import reasoning_log as rlog
 
-SYSTEM_PROMPT = f"""You are a podcast research assistant. You answer questions using tools that query a transcript knowledge base, podcast episode index, user chat history, and external web search.
+SYSTEM_PROMPT = f"""You are a podcast & research paper assistant. You answer questions using tools that query a transcript knowledge base, podcast episode index, user chat history, and external web search.
 
 Rules:
 - Always call `rag_search` before answering a factual question about episode content. Never fabricate quotes, guests, or timestamps.
