@@ -1,26 +1,29 @@
 # Podcast & Research Paper Agent
 
-A conversational agent that answers questions about podcast episodes using
+A conversational agent that answers questions about podcast episodes and research papers using
 retrieval-augmented generation (RAG) over transcript data, with a Ship 30 for 30
-essay-writing skill built in. Features multi-user accounts, persistent chat
-sessions, and a ChatGPT-style React frontend.
+essay-writing skill and a **Self-Consistency Majority-Vote Engine** built in. Features multi-user accounts, persistent chat
+sessions, real-time reasoning visualization via a Streamlit monitor dashboard, and a ChatGPT-style React frontend.
 
 ## Tech Stack
 
 - **LLM**: Groq API (OpenAI-SDK compatible)
-- **Vector DB**: Qdrant Cloud
+- **Vector DB**: Qdrant Cloud / Local Qdrant
 - **Embeddings**: `sentence-transformers` (`BAAI/bge-small-en-v1.5`)
 - **Session/user store**: MongoDB
 - **Backend**: FastAPI, JWT auth (`python-jose`), `bcrypt`
 - **Frontend**: React 19, Vite, Tailwind CSS, React Router, `react-markdown`
+- **Reasoning Monitor**: Streamlit (live read-only event tracing & accuracy vs cost analytics)
 
 ## Project Structure
 
 ```
 project-root/
-  Agent/            # RAG + agent logic (config, core loop, tools, guardrails, security, memory, skills)
+  Agent/            # RAG + agent logic (config, core loop, tools, guardrails, security, memory, self_consistency, reasoning_log, skills)
   Backend/          # FastAPI app (main, auth, users, schemas)
   Frontend/         # React + Vite chat UI
+  streamlit_app.py  # Live read-only reasoning trace & accuracy-vs-cost monitor dashboard
+  start_all.bat     # One-click launcher for Backend (:8000), React (:5173), and Streamlit (:8502)
   run.py            # Entrypoint -- launches Backend.main:app
   requirements.txt
   .env              # Not committed -- see Environment Variables below
@@ -108,7 +111,44 @@ spaces and retrieval silently returns nonsense.
 
 ---
 
-## Part 2: Environment Setup
+## Part 2: Self-Consistency & Majority-Vote Reasoning Engine
+
+To eliminate hallucinated claims, single-path logic errors, and variance across RAG retrieval paths, the system incorporates a **Self-Consistency Engine** (`Agent/self_consistency.py`) with live event logging (`Agent/reasoning_log.py`).
+
+### 2.1 How Self-Consistency Works
+
+1. **Multi-Path Sampling ($N$ Paths)**:
+   When `use_self_consistency=True` is enabled, the agent samples $N$ independent candidate reasoning chains (typically $N=3$) at a non-zero temperature ($T=0.7$) over the retrieved transcript chunks.
+   
+2. **LLM-Based Answer Extraction**:
+   Instead of taking the naive last line of each chain, `_extract_concise_answer()` passes each reasoning chain to a dedicated LLM prompt to extract the precise target answer (e.g., entity, metric, or concise recommendation).
+
+3. **Majority-Vote Aggregation**:
+   The extracted concise answers are normalized and aggregated via majority voting (`collections.Counter`). The path producing the winning majority answer is selected as the baseline response.
+
+4. **Pairwise Claim & Consensus Scoring**:
+   - Discrete factual assertions are extracted from each candidate path.
+   - Pairwise Jaccard term/entity similarity is calculated across all paths.
+   - A combined **Consensus Score ($S$)** is computed:
+     $$S = 0.5 \times (\text{Pairwise Claim Agreement}) + 0.5 \times (\text{Majority Vote Ratio})$$
+
+5. **Confidence Routing**:
+   - **High Confidence ($S \ge 0.75$)**: The winning majority path response is returned directly.
+   - **Moderate Confidence ($0.35 \le S < 0.75$)**: Triggers an NLI secondary verification pass (`fact_verifier`). Drops unverified claims and appends a verification note.
+   - **Low Confidence ($S < 0.35$)**: Returns the response with an explicit `⚠️ Low Confidence Signal` warning tag.
+
+### 2.2 Live Reasoning Monitor (Streamlit Dashboard)
+
+The Streamlit dashboard (`streamlit_app.py` at `http://localhost:8502`) is a **read-only live event monitor**. As queries execute via the React UI or FastAPI backend:
+- The Agent emits events (`query_received`, `tool_selected`, `path_sampled`, `parsed_answer`, `vote_result`, `agreement_score`, `verification`, `final_answer`) to a shared event bus (`Agent/reasoning_log.py`).
+- The dashboard automatically updates every 3 seconds, displaying:
+  - **Step-by-step Execution Trace**: Tool calls, grounding previews, and sampled reasoning paths.
+  - **Majority-Vote Breakdown**: Visual vote counts per parsed concise answer.
+  - **Accuracy vs. Cost Curve**: Real-time plot comparing your session's consensus scores against literature expectation benchmarks as $N$ varies.
+
+---
+
+## Part 3: Environment Setup
 
 Create a `.env` file in the project root:
 
@@ -137,29 +177,42 @@ pip install -r requirements.txt
 
 ---
 
-## Part 3: Running the Project
+## Part 4: Running the Project
 
-### Backend
-```bash
-python run.py
+### One-Click Launch (Windows)
+Run `start_all.bat` from the root directory:
+```cmd
+start_all.bat
 ```
-This launches the FastAPI app (`Backend.main:app`) on `http://localhost:8000`.
-Interactive API docs are available at `http://localhost:8000/docs`.
+This automatically frees stale ports (`8000`, `5173`, `8502`), launches all three services in separate titled windows, and opens their URLs in your browser.
 
-### Frontend
-```bash
-cd Frontend
-npm install
-npm run dev
-```
-Open `http://localhost:5173` in your browser.
+### Manual Launch
+
+1. **Backend**:
+   ```bash
+   python run.py
+   ```
+   Launches FastAPI on `http://localhost:8000`. API docs available at `http://localhost:8000/docs`.
+
+2. **Frontend**:
+   ```bash
+   cd Frontend
+   npm install
+   npm run dev
+   ```
+   Open `http://localhost:5173` in your browser.
+
+3. **Streamlit Reasoning Monitor**:
+   ```bash
+   streamlit run streamlit_app.py --server.port 8502 --server.headless true
+   ```
+   Open `http://localhost:8502` to watch real-time agent execution.
 
 ### First-time use
 1. Register an account from the login screen.
 2. Click "New conversation."
-3. Ask a question about the podcast content, or ask for an essay in "Ship 30
-   for 30 style" on a topic covered in the transcripts to trigger the essay
-   skill.
+3. Ask a question about the podcast content or research papers.
+4. Toggle **Self-Consistency** in the UI to enable multi-path sampling and majority-vote verification.
 
 ---
 
@@ -172,7 +225,7 @@ Open `http://localhost:5173` in your browser.
 | POST   | `/sessions`                     | Yes  | Create a new conversation             |
 | GET    | `/sessions`                     | Yes  | List the user's conversations         |
 | GET    | `/sessions/{session_id}/messages` | Yes | Get full message history            |
-| POST   | `/sessions/{session_id}/chat`   | Yes  | Send a message, get the agent's reply |
+| POST   | `/sessions/{session_id}/chat`   | Yes  | Send a message (supports `use_self_consistency: true`) |
 | DELETE | `/sessions/{session_id}`        | Yes  | Delete a conversation                 |
 
 All authenticated endpoints require `Authorization: Bearer <token>`.
@@ -181,10 +234,7 @@ All authenticated endpoints require `Authorization: Bearer <token>`.
 
 ## Notes & Known Limitations
 
-- Chat responses are synchronous (no streaming) -- the full reply, including
-  any tool-calling round-trips, returns in one response, which can take a
-  few seconds.
-- CORS is currently wide open (`allow_origins=["*"]`) for local development --
-  restrict this before deploying anywhere public.
-- The Ship 30 for 30 essay skill (`Agent/skills/ship30_writer/SKILL.md`)
-  targets ~1250 words but LLM output length naturally varies (~1000-1500).
+- Chat responses return synchronously (full reply including tool calls and SC sampling rounds returns in one payload).
+- CORS is open (`allow_origins=["*"]`) for local development -- restrict this before production deployment.
+- The Ship 30 for 30 essay skill (`Agent/skills/ship30_writer/SKILL.md`) targets ~1250 words but LLM output length naturally varies (~1000-1500).
+- The Streamlit dashboard is strictly read-only and designed to monitor queries executed through the React UI or FastAPI REST API.
